@@ -1,0 +1,108 @@
+import { eq } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { z } from "zod";
+import { products, productVariants } from "@/modules/catalog";
+import { db } from "@/shared/db";
+import { cartItems, carts } from "./schema";
+import type { CartLine, CartView } from "./types";
+
+/**
+ * Module / cart — read side
+ * -------------------------
+ * A cart is identified by an httpOnly cookie holding its UUID. Prices are never
+ * read from the cart row: they are joined from the catalog at read time, so the
+ * bag always shows today's price and today's stock.
+ *
+ * Reading cookies makes this dynamic data, so pages that call it must sit inside
+ * a <Suspense> boundary (Cache Components rule).
+ */
+
+export const CART_COOKIE = "stride_cart_id";
+export const CART_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+
+/** Free shipping from $100, otherwise a flat $8. Computed, never stored. */
+const FREE_SHIPPING_THRESHOLD_CENTS = 10_000;
+const FLAT_SHIPPING_CENTS = 800;
+
+const uuidSchema = z.uuid();
+
+export function emptyCart(): CartView {
+  return { id: null, lines: [], itemCount: 0, subtotalCents: 0, shippingCents: 0, totalCents: 0 };
+}
+
+export async function readCartId(): Promise<string | null> {
+  const store = await cookies();
+  const raw = store.get(CART_COOKIE)?.value;
+  if (!raw) return null;
+
+  // A hand-edited or stale cookie must never reach Postgres as a uuid cast.
+  const parsed = uuidSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
+export async function getCartView(): Promise<CartView> {
+  const cartId = await readCartId();
+  if (!cartId) return emptyCart();
+
+  const loaded = await loadCart(cartId);
+  return loaded ?? emptyCart();
+}
+
+/** Units in the bag — for the header badge. */
+export async function getCartItemCount(): Promise<number> {
+  const cart = await getCartView();
+  return cart.itemCount;
+}
+
+export async function loadCart(cartId: string): Promise<CartView | null> {
+  const [cart] = await db.select().from(carts).where(eq(carts.id, cartId)).limit(1);
+  if (!cart) return null;
+
+  const rows = await db
+    .select({
+      itemId: cartItems.id,
+      variantId: cartItems.variantId,
+      quantity: cartItems.quantity,
+      size: productVariants.size,
+      sku: productVariants.sku,
+      stock: productVariants.stock,
+      priceCents: products.priceCents,
+      productSlug: products.slug,
+      productName: products.name,
+      imageKey: products.imageKey,
+    })
+    .from(cartItems)
+    .innerJoin(productVariants, eq(cartItems.variantId, productVariants.id))
+    .innerJoin(products, eq(productVariants.productId, products.id))
+    .where(eq(cartItems.cartId, cartId))
+    .orderBy(cartItems.createdAt);
+
+  const lines: CartLine[] = rows.map((row) => ({
+    itemId: row.itemId,
+    variantId: row.variantId,
+    quantity: row.quantity,
+    stock: row.stock,
+    size: Number.isInteger(row.size) ? String(row.size) : row.size.toFixed(1),
+    sku: row.sku,
+    productSlug: row.productSlug,
+    productName: row.productName,
+    imageKey: row.imageKey,
+    unitPriceCents: row.priceCents,
+    lineTotalCents: row.priceCents * row.quantity,
+  }));
+
+  const subtotalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+  const shippingCents =
+    subtotalCents === 0 || subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
+      ? 0
+      : FLAT_SHIPPING_CENTS;
+
+  return {
+    id: cartId,
+    lines,
+    itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),
+    subtotalCents,
+    shippingCents,
+    totalCents: subtotalCents + shippingCents,
+  };
+}

@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* Design tokens. Tailwind v4 reads @theme and generates utilities from it, so
+   `bg-ink`, `text-paper`, `border-volt` all exist without a config file. */
+@theme {
+  --color-ink: #0b0b0c;
+  --color-ink-soft: #1a1a1c;
+  --color-paper: #f4f4f1;
+  --color-paper-dim: #e7e7e2;
+  --color-volt: #d8ff3e;
+  --color-muted: #7a7a76;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  /* Sizes and prices line up in columns, which matters on a size grid. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
