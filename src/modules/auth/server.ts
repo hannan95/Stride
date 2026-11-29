@@ -25,7 +25,7 @@ import { account, session, user, verification } from "./schema";
  * to a browser and signing in from whichever one is in the address bar would
  * otherwise fail with "Invalid origin".
  */
-const configuredOrigins = [serverEnv.BETTER_AUTH_URL, process.env.NEXT_PUBLIC_APP_URL ?? ""].filter(
+const configuredOrigins = [serverEnv.BETTER_AUTH_URL, serverEnv.NEXT_PUBLIC_APP_URL ?? ""].filter(
   (origin) => origin.length > 0,
 );
 

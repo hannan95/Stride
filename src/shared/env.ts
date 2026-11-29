@@ -15,9 +15,38 @@ import { z } from "zod";
 const blankToUndefined = (value: unknown): unknown =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
 
+/**
+ * Trim whitespace and strip one layer of matching quotes.
+ *
+ * A `.env` file is parsed by dotenv, which removes surrounding quotes itself.
+ * Hosting dashboards do not: a value pasted straight from `.env.example`
+ * arrives as `"postgresql://..."` — literal quote characters included — and then
+ * fails validation with a message that reads like the variable is malformed or
+ * missing. Normalising here means the same value works locally and on Vercel.
+ */
+const normaliseString = (value: string): string => {
+  const trimmed = value.trim();
+  const quote = trimmed.charAt(0);
+  const isQuoted =
+    (quote === '"' || quote === "'") && trimmed.length > 1 && trimmed.endsWith(quote);
+
+  return isQuoted ? trimmed.slice(1, -1).trim() : trimmed;
+};
+
+const normaliseEnvObject = (raw: unknown): unknown => {
+  if (typeof raw !== "object" || raw === null) return raw;
+
+  return Object.fromEntries(
+    Object.entries(raw).map(([key, value]) => [
+      key,
+      typeof value === "string" ? normaliseString(value) : value,
+    ]),
+  );
+};
+
 const optionalString = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
-const serverEnvSchema = z.object({
+const envShape = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
   // --- Database -------------------------------------------------------------
@@ -33,6 +62,9 @@ const serverEnvSchema = z.object({
   // 32+ random bytes; generate with `openssl rand -base64 32`.
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
   BETTER_AUTH_URL: z.url(),
+  // The public origin, duplicated from NEXT_PUBLIC_APP_URL so server code never
+  // has to read `process.env` directly for a value it needs to trust.
+  NEXT_PUBLIC_APP_URL: optionalString,
 
   // --- Payments (Stripe test mode) -----------------------------------------
   // Optional: checkout creates the order either way and simply skips the
@@ -45,7 +77,9 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_MEDIA_BASE_URL: optionalString,
 });
 
-export type ServerEnv = z.infer<typeof serverEnvSchema>;
+const serverEnvSchema = z.preprocess(normaliseEnvObject, envShape);
+
+export type ServerEnv = z.infer<typeof envShape>;
 
 function loadServerEnv(): ServerEnv {
   const parsed = serverEnvSchema.safeParse(process.env);
@@ -56,7 +90,14 @@ function loadServerEnv(): ServerEnv {
       .join("\n");
 
     throw new Error(
-      `Invalid server environment. Copy .env.example to .env and fill it in.\n${details}`,
+      [
+        "Invalid server environment. Locally, copy .env.example to .env and fill it in.",
+        "On Vercel, set these under Project → Settings → Environment Variables for the",
+        "Production environment (the first deploy never reads Preview-only values),",
+        "then redeploy — changed variables do not apply to existing deployments.",
+        "Problems found:",
+        details,
+      ].join("\n"),
     );
   }
 
