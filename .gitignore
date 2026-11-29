@@ -16,3 +16,5 @@ next-env.d.ts
 .dev-server.pid
 .dev-server.log
 .cloud-attachments/
+.env.*
+!.env.example
