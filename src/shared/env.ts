@@ -89,14 +89,30 @@ function loadServerEnv(): ServerEnv {
       .map((issue) => `  - ${issue.path.join(".") || "(root)"}: ${issue.message}`)
       .join("\n");
 
+    /**
+     * Presence-only report of the variables this build cannot see.
+     * Names and set/empty state — never values, so this is safe in a build log.
+     */
+    const watched = ["DATABASE_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL"];
+    const presence = watched
+      .map((key) => `  - ${key}: ${process.env[key] === undefined ? "NOT SET" : "set"}`)
+      .join("\n");
+
+    const host = process.env.VERCEL
+      ? `Vercel (${process.env.VERCEL_ENV ?? "environment unknown"})`
+      : "local machine";
+
     throw new Error(
       [
-        "Invalid server environment. Locally, copy .env.example to .env and fill it in.",
-        "On Vercel, set these under Project → Settings → Environment Variables for the",
-        "Production environment (the first deploy never reads Preview-only values),",
-        "then redeploy — changed variables do not apply to existing deployments.",
+        `Invalid server environment. Running on: ${host}.`,
+        "Locally, copy .env.example to .env and fill it in.",
+        "On Vercel: Project → Settings → Environment Variables, add each variable to the",
+        "Production environment, then redeploy the LATEST commit — values are not",
+        "available to deployments that were already built.",
         "Problems found:",
         details,
+        "Raw presence in this process:",
+        presence,
       ].join("\n"),
     );
   }
