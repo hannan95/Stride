@@ -17,3 +17,4 @@ export {
 export { listAccounts, type AccountRow } from "./queries";
 export { account, session, user, verification, type Session, type User } from "./schema";
 export { AUTH_ERRORS } from "./errors";
+export { emailDeliveryConfigured } from "./verification";

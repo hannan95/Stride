@@ -21,6 +21,14 @@ import { describeError, logger } from "@/shared/logging";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
+/**
+ * Whether this deployment can actually mail a link.
+ *
+ * The UI reads this so "Send verification link" never claims a message was
+ * delivered when no provider is configured and the link only reached the log.
+ */
+export const emailDeliveryConfigured = serverEnv.RESEND_API_KEY !== undefined;
+
 /** `onboarding@resend.dev` is Resend's sandbox sender — fine until a domain is verified. */
 const DEFAULT_FROM = "STRIDE <onboarding@resend.dev>";
 
@@ -56,6 +64,7 @@ export async function deliverVerificationEmail({
   if (!apiKey) {
     logger.warn("auth.verification_link_undelivered", {
       reason: "RESEND_API_KEY is not set",
+      hint: "Add RESEND_API_KEY (and EMAIL_FROM) to send this link by email instead.",
       to,
       url,
     });

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { describeError, logger } from "@/shared/logging";
 import { auth, getCurrentSession } from "./server";
+import { emailDeliveryConfigured } from "./verification";
 
 /**
  * Module / auth — actions
@@ -41,5 +42,7 @@ export async function resendVerificationEmail(formData: FormData): Promise<void>
     redirect(`${backTo}?verify=failed`);
   }
 
-  redirect(`${backTo}?verify=sent`);
+  // Without a provider nothing was mailed: the link is in the server log, and
+  // saying "sent" would send the owner looking in an inbox that stays empty.
+  redirect(`${backTo}?verify=${emailDeliveryConfigured ? "sent" : "logged"}`);
 }

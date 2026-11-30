@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getCurrentSession, isAdminAccount, isAdminEmail } from "@/modules/auth";
+import {
+  emailDeliveryConfigured,
+  getCurrentSession,
+  isAdminAccount,
+  isAdminEmail,
+} from "@/modules/auth";
 import { resendVerificationEmail } from "@/modules/auth/actions";
 
 /**
@@ -106,8 +111,10 @@ function VerifyEmailGate({ email }: { email: string }) {
       </form>
 
       <p className="mt-4 text-xs text-muted">
-        The link expires after 24 hours. If no email provider is configured, the link is written to
-        the server log instead (Vercel → this deployment → Logs).
+        The link expires after 24 hours.{" "}
+        {emailDeliveryConfigured
+          ? "It is sent to the address above."
+          : "No email provider is configured (RESEND_API_KEY), so the link is written to the server log instead — Vercel → this deployment → Logs, event auth.verification_link_undelivered."}
       </p>
     </div>
   );
