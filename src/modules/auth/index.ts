@@ -8,6 +8,7 @@ export {
   assertAdmin,
   auth,
   getCurrentSession,
+  isAdminAccount,
   isAdminEmail,
   isCurrentUserAdmin,
   requireUser,

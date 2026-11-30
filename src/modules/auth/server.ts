@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { db } from "@/shared/db";
 import { deploymentOrigins, serverEnv } from "@/shared/env";
 import { account, session, user, verification } from "./schema";
+import { deliverVerificationEmail } from "./verification";
 
 /**
  * Module / auth — server instance
@@ -83,6 +84,23 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: 128,
   },
+  /**
+   * Email verification.
+   *
+   * Better Auth mints the token and handles the link (`/api/auth/verify-email`);
+   * all this config supplies is the delivery. Shoppers are *not* blocked from
+   * signing in while unverified (`requireEmailVerification` stays off) — the bag
+   * and checkout should never wait on an email. Verification matters in exactly
+   * one place: the admin panel, see `isAdminAccount` below.
+   */
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60 * 24,
+    sendVerificationEmail: async ({ user: recipient, url }) => {
+      await deliverVerificationEmail({ to: recipient.email, url });
+    },
+  },
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 days
     updateAge: 60 * 60 * 24, // refresh the expiry once a day
@@ -125,15 +143,37 @@ const adminEmails = (serverEnv.ADMIN_EMAILS ?? "")
   .map((email) => email.trim().toLowerCase())
   .filter((email) => email.length > 0);
 
+/** Is this address named in `ADMIN_EMAILS`? List membership only — not access. */
 export function isAdminEmail(email: string | null | undefined): boolean {
   if (!email || adminEmails.length === 0) return false;
   return adminEmails.includes(email.trim().toLowerCase());
 }
 
-/** For pages and layouts: render the panel only for an administrator. */
+/**
+ * The account type the admin panel actually trusts.
+ *
+ * An address on the list is not enough, because anybody can type it into
+ * "Create account". Signing up with `ADMIN_EMAILS`' address and immediately
+ * having the panel would mean the first stranger to guess the email owns the
+ * store — and it would also squat the address, since Better Auth refuses a
+ * second account with the same email. So access additionally requires
+ * `emailVerified`, a flag only Better Auth sets after the link it mailed to that
+ * address is opened. Whoever can open that link is the person who owns it; a
+ * stranger who registers the email stays outside.
+ *
+ * This is fail-closed in every direction: no session, no list entry, or no
+ * verification all mean "not an admin".
+ */
+export function isAdminAccount(
+  user: { email?: string | null; emailVerified?: boolean | null } | null | undefined,
+): boolean {
+  return isAdminEmail(user?.email) && user?.emailVerified === true;
+}
+
+/** For pages and layouts: render the panel only for a verified administrator. */
 export async function isCurrentUserAdmin(): Promise<boolean> {
   const currentSession = await getCurrentSession();
-  return isAdminEmail(currentSession?.user.email);
+  return isAdminAccount(currentSession?.user);
 }
 
 /**
@@ -144,7 +184,7 @@ export async function isCurrentUserAdmin(): Promise<boolean> {
  */
 export async function assertAdmin() {
   const currentSession = await getCurrentSession();
-  if (!currentSession || !isAdminEmail(currentSession.user.email)) {
+  if (!currentSession || !isAdminAccount(currentSession.user)) {
     throw new Error("FORBIDDEN: admin access required");
   }
   return currentSession.user;

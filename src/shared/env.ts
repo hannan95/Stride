@@ -96,8 +96,16 @@ const envShape = z.object({
 
   // --- Admin ----------------------------------------------------------------
   // Comma-separated emails allowed into /admin. Empty means nobody is an admin,
-  // which is the safe default — the panel is never open by accident.
+  // which is the safe default — the panel is never open by accident. The account
+  // also has to have a verified email (see isAdminAccount in modules/auth).
   ADMIN_EMAILS: optionalString,
+
+  // --- Email ----------------------------------------------------------------
+  // Delivers verification links. Optional: without a key the link is written to
+  // the server log instead of being emailed, and nothing else changes.
+  RESEND_API_KEY: optionalString,
+  // Verified sender, e.g. "STRIDE <hello@yourdomain.com>".
+  EMAIL_FROM: optionalString,
 
   // --- Payments (Stripe test mode) -----------------------------------------
   // Optional: checkout creates the order either way and simply skips the
