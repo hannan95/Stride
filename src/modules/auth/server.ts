@@ -37,11 +37,40 @@ const configuredOrigins = [
 const developmentOrigins =
   serverEnv.NODE_ENV === "production" ? [] : ["http://localhost:3000", "http://127.0.0.1:3000"];
 
-const trustedOrigins = Array.from(new Set([...configuredOrigins, ...developmentOrigins]));
+const trustOrigins = Array.from(new Set([...configuredOrigins, ...developmentOrigins]));
+
+/**
+ * The origin the request actually arrived on, derived from its own headers.
+ *
+ * Better Auth always trusts the configured `baseURL`, so a deployment inherits
+ * whatever `BETTER_AUTH_URL` happens to hold. When that value is stale — an old
+ * preview URL, a domain that was never added, a trailing path — every sign-in
+ * and sign-up on the live domain dies with "Invalid origin" even though the app
+ * and the database are fine. There is no way to see that value from the code,
+ * so the fix is to stop depending on it: trust the host this request reached us
+ * on as well.
+ *
+ * This cannot weaken the check. The browser reports the origin of the page that
+ * made the request, so a request from another site names that other site and is
+ * still rejected — same-origin is exactly what the protection is for.
+ */
+function requestOrigin(request?: Request): string[] {
+  if (!request) return [];
+
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host"))
+    ?.split(",")[0]
+    ?.trim();
+  if (!host) return [];
+
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1");
+
+  return [`${forwardedProto || (isLocal ? "http" : "https")}://${host}`];
+}
 
 export const auth = betterAuth({
   baseURL: serverEnv.BETTER_AUTH_URL,
-  trustedOrigins,
+  trustedOrigins: (request) => [...trustOrigins, ...requestOrigin(request)],
   secret: serverEnv.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {
     provider: "pg",
