@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { authClient } from "@/modules/auth/client";
+import { syncCartForSession } from "@/modules/cart/actions";
 
 /**
  * Sign in / sign up.
@@ -60,6 +61,13 @@ export function AuthForm() {
         return;
       }
 
+      /**
+       * Claim (or recover) the bag before the server tree re-renders. A guest
+       * cart filled before signing in is merged into the account's cart, and a
+       * shopper signing back in on a browser whose cart cookie was cleared gets
+       * the cookie back — otherwise the bag looks empty until the next add.
+       */
+      await syncCartForSession();
       router.refresh();
     });
   }

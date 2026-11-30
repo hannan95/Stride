@@ -108,3 +108,44 @@ export async function requireUser() {
   }
   return currentSession.user;
 }
+
+/**
+ * Admin access
+ * ------------
+ * There is no `is_admin` column to hand-edit: the people who may run the store
+ * are named in the `ADMIN_EMAILS` environment variable (comma separated). That
+ * keeps authority in configuration the owner controls, not in a database row a
+ * signed-in shopper could somehow reach.
+ *
+ * The account still has to exist and be signed in — this only answers "is this
+ * email on the list", never "let them in".
+ */
+const adminEmails = (serverEnv.ADMIN_EMAILS ?? "")
+  .split(",")
+  .map((email) => email.trim().toLowerCase())
+  .filter((email) => email.length > 0);
+
+export function isAdminEmail(email: string | null | undefined): boolean {
+  if (!email || adminEmails.length === 0) return false;
+  return adminEmails.includes(email.trim().toLowerCase());
+}
+
+/** For pages and layouts: render the panel only for an administrator. */
+export async function isCurrentUserAdmin(): Promise<boolean> {
+  const currentSession = await getCurrentSession();
+  return isAdminEmail(currentSession?.user.email);
+}
+
+/**
+ * For Server Actions: throw instead of rendering.
+ *
+ * A Server Action is a public endpoint — the button being hidden protects
+ * nothing, so every admin mutation starts here before touching the database.
+ */
+export async function assertAdmin() {
+  const currentSession = await getCurrentSession();
+  if (!currentSession || !isAdminEmail(currentSession.user.email)) {
+    throw new Error("FORBIDDEN: admin access required");
+  }
+  return currentSession.user;
+}

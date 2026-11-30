@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ilike, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, sql, type SQL } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/shared/db";
 import { categories, productImages, products, productVariants } from "./schema";
@@ -116,7 +116,7 @@ export async function listFeaturedProducts(limit = 3): Promise<ProductCard[]> {
   return all.filter((product) => product.isFeatured).slice(0, limit);
 }
 
-export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
+async function loadProductDetail(where: SQL<unknown>): Promise<ProductDetail | null> {
   const [row] = await db
     .select({
       product: products,
@@ -125,7 +125,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     })
     .from(products)
     .innerJoin(categories, eq(products.categoryId, categories.id))
-    .where(eq(products.slug, slug))
+    .where(where)
     .limit(1);
 
   if (!row) return null;
@@ -154,6 +154,15 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     images,
     variants,
   };
+}
+
+export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
+  return loadProductDetail(eq(products.slug, slug));
+}
+
+/** Same shape as the PDP, looked up by id — for the admin edit screen. */
+export async function getProductById(id: string): Promise<ProductDetail | null> {
+  return loadProductDetail(eq(products.id, id));
 }
 
 /** Variants for a set of ids, used by the cart to price what it holds. */

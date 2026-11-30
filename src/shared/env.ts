@@ -94,6 +94,11 @@ const envShape = z.object({
   VERCEL_URL: optionalString,
   VERCEL_PROJECT_PRODUCTION_URL: optionalString,
 
+  // --- Admin ----------------------------------------------------------------
+  // Comma-separated emails allowed into /admin. Empty means nobody is an admin,
+  // which is the safe default — the panel is never open by accident.
+  ADMIN_EMAILS: optionalString,
+
   // --- Payments (Stripe test mode) -----------------------------------------
   // Optional: checkout creates the order either way and simply skips the
   // redirect to Stripe when no key is configured.

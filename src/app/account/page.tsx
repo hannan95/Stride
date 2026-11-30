@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { getCurrentSession } from "@/modules/auth";
+import { getCurrentSession, isAdminEmail } from "@/modules/auth";
 import { AuthForm } from "./auth-form";
 import { SignOutButton } from "./sign-out-button";
 
@@ -55,13 +55,21 @@ async function AccountContents() {
         </p>
       </div>
 
-      <div className="mt-6 flex gap-3">
+      <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href="/cart"
           className="rounded-full bg-ink px-5 py-3 text-sm font-bold text-paper"
         >
           View bag
         </Link>
+        {isAdminEmail(session.user.email) ? (
+          <Link
+            href="/admin"
+            className="rounded-full bg-volt px-5 py-3 text-sm font-bold text-ink"
+          >
+            Store admin
+          </Link>
+        ) : null}
         <SignOutButton />
       </div>
     </div>

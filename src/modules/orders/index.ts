@@ -1,8 +1,8 @@
 /**
  * Module / orders — public surface
  * --------------------------------
- * Schema types now; `queries.ts` and `actions.ts` (create/cancel order) are
- * added with the checkout pages.
+ * Schema plus the reads the admin panel uses. `./actions.ts` starts with
+ * "use server" and is imported directly by the admin order pages.
  */
 export {
   orderItems,
@@ -12,3 +12,12 @@ export {
   type OrderItem,
   type OrderStatus,
 } from "./schema";
+export {
+  countOrdersByUser,
+  getOrderById,
+  listOrders,
+  ORDER_STATUSES,
+  orderStatusLabel,
+  type OrderDetail,
+  type OrderSummary,
+} from "./queries";

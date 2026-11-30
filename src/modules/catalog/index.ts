@@ -1,11 +1,13 @@
 /**
  * Module / catalog — public surface
  * ---------------------------------
- * Catalog is read-only in the MVP: there is no `actions.ts` because nothing in
- * the shopper-facing app writes a product. Admin CRUD lands later and will add
- * one, without changing this boundary.
+ * Catalog reads live here. Writes only happen behind the admin panel, and live
+ * in `./admin-actions.ts` — a "use server" file, so it is imported directly by
+ * the admin pages rather than re-exported through this boundary (same rule as
+ * the cart's actions).
  */
 export {
+  getProductById,
   getProductBySlug,
   getVariantsByIds,
   listAvailableSizes,

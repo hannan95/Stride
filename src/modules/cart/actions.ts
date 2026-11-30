@@ -283,6 +283,29 @@ export async function clearCartCookie(): Promise<void> {
   store.delete(CART_COOKIE);
 }
 
+/**
+ * Re-attach this browser to the signed-in account's bag.
+ *
+ * Called immediately after a successful sign-in or sign-up. It has to be a
+ * Server Action: the cart is found by a cookie, and Next only allows a cookie to
+ * be set from an action or a route handler — not while rendering a page. Without
+ * this step the cart *looks* empty after signing back in until the next add to
+ * bag, even though the rows are still in Postgres.
+ *
+ * Three cases, all handled by `getOrCreateCartId`:
+ *  - a guest bag filled before signing in is claimed by the account (or merged
+ *    into the account's existing bag, quantities summed);
+ *  - an account that already has a bag gets that bag back;
+ *  - a brand-new account gets a fresh, empty bag.
+ */
+export async function syncCartForSession(): Promise<void> {
+  const session = await getCurrentSession();
+  if (!session) return;
+
+  await getOrCreateCartId();
+  refresh();
+}
+
 export async function removeCartItem(formData: FormData): Promise<ActionResult> {
   const parsed = removeSchema.safeParse({ itemId: formData.get("itemId") });
   if (!parsed.success) return fail("That item isn't valid.");

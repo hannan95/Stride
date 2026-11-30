@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { z } from "zod";
+import { getCurrentSession } from "@/modules/auth";
 import { products, productVariants } from "@/modules/catalog";
 import { db } from "@/shared/db";
 import { cartItems, carts } from "./schema";
@@ -42,10 +43,34 @@ export async function readCartId(): Promise<string | null> {
 
 export async function getCartView(): Promise<CartView> {
   const cartId = await readCartId();
-  if (!cartId) return emptyCart();
 
-  const loaded = await loadCart(cartId);
-  return loaded ?? emptyCart();
+  if (cartId) {
+    const loaded = await loadCart(cartId);
+    if (loaded) return loaded;
+  }
+
+  /**
+   * No usable cart cookie: a brand-new browser, or the cookie sign-out cleared.
+   *
+   * The bag itself is not gone — a signed-in shopper's cart still sits in the
+   * database under their user id, so read it from there rather than greeting
+   * them with an empty bag after signing back in. Writing the cookie back is a
+   * Server Action's job (`syncCartForSession` in ./actions.ts), because a page
+   * render may not set cookies.
+   */
+  const session = await getCurrentSession();
+  if (!session) return emptyCart();
+
+  const [owned] = await db
+    .select({ id: carts.id })
+    .from(carts)
+    .where(eq(carts.userId, session.user.id))
+    .orderBy(desc(carts.updatedAt))
+    .limit(1);
+
+  if (!owned) return emptyCart();
+
+  return (await loadCart(owned.id)) ?? emptyCart();
 }
 
 /** Units in the bag — for the header badge. */
