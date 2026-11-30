@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -47,11 +47,46 @@ function refresh() {
 }
 
 /**
+ * Fold one cart into another, then delete the emptied one.
+ *
+ * A shopper can end up holding two bags: the one they filled before signing in
+ * (cookie only) and the one their account already had. Both are theirs, so
+ * neither may be thrown away — the guest rows are added onto the account cart,
+ * summing quantities for sizes that appear in both.
+ */
+async function mergeCartInto(targetCartId: string, sourceCartId: string): Promise<void> {
+  const sourceItems = await db
+    .select({ variantId: cartItems.variantId, quantity: cartItems.quantity })
+    .from(cartItems)
+    .where(eq(cartItems.cartId, sourceCartId));
+
+  for (const item of sourceItems) {
+    await db
+      .insert(cartItems)
+      .values({ cartId: targetCartId, variantId: item.variantId, quantity: item.quantity })
+      .onConflictDoUpdate({
+        target: [cartItems.cartId, cartItems.variantId],
+        set: {
+          quantity: sql`${cartItems.quantity} + ${item.quantity}`,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  // The source cart's items cascade away with it.
+  await db.delete(carts).where(eq(carts.id, sourceCartId));
+}
+
+/**
  * Find the cart for this request, creating one if needed.
  *
  * Guests get a cookie. Signed-in shoppers get their user id stamped on the
  * cart, so the same bag follows them across devices once they log in (a guest
- * cart picked up before signing in is simply claimed).
+ * cart picked up before signing in is claimed, or merged into the account's).
+ *
+ * A cart that already belongs to a *different* account is never taken over: on a
+ * shared browser a stale cookie would otherwise hand the previous shopper's bag
+ * to whoever signs in next.
  */
 async function getOrCreateCartId(): Promise<string> {
   const store = await cookies();
@@ -63,15 +98,32 @@ async function getOrCreateCartId(): Promise<string> {
     const [existing] = await db.select().from(carts).where(eq(carts.id, existingId)).limit(1);
 
     if (existing) {
-      if (userId && existing.userId !== userId) {
-        await db
-          .update(carts)
-          .set({ userId, updatedAt: new Date() })
-          .where(eq(carts.id, existing.id));
+      // Already this shopper's bag (or a guest browsing their own).
+      if (!userId || existing.userId === userId) return existing.id;
+
+      // An unclaimed guest bag is picked up by whoever signs in.
+      if (existing.userId === null) {
+        const [owned] = await db
+          .select({ id: carts.id })
+          .from(carts)
+          .where(and(eq(carts.userId, userId), ne(carts.id, existing.id)))
+          .limit(1);
+
+        if (!owned) {
+          await db
+            .update(carts)
+            .set({ userId, updatedAt: new Date() })
+            .where(eq(carts.id, existing.id));
+          return existing.id;
+        }
+
+        await mergeCartInto(owned.id, existing.id);
+        store.set(CART_COOKIE, owned.id, cookieOptions());
+        return owned.id;
       }
-      return existing.id;
     }
-    // Cookie points at a cart that no longer exists (fresh database) — fall through.
+    // No such cart any more, or it belongs to someone else — fall through to
+    // this shopper's own cart instead of reusing it.
   }
 
   if (userId) {
@@ -219,6 +271,16 @@ export async function removeCartItemAction(formData: FormData): Promise<void> {
   if (!result.ok) {
     logger.warn("cart.remove_failed", { error: result.error });
   }
+}
+
+/**
+ * Drop the cart cookie. Signing out ends the browser's claim on the bag; the
+ * account cart stays in the database and is found again by user id on the next
+ * sign-in, so the shopper does not lose it.
+ */
+export async function clearCartCookie(): Promise<void> {
+  const store = await cookies();
+  store.delete(CART_COOKIE);
 }
 
 export async function removeCartItem(formData: FormData): Promise<ActionResult> {

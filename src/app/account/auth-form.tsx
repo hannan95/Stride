@@ -20,38 +20,46 @@ export function AuthForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  async function onSubmit(formData: FormData) {
+  function onSubmit(formData: FormData) {
     setError(null);
 
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
     const name = String(formData.get("name") ?? "").trim();
 
-    // Better Auth *returns* { error } for rejected credentials but *throws* on a
-    // transport failure (blocked CORS, server down). Both have to be handled or
-    // the whole page falls into the error boundary.
-    let result: { error?: { message?: string } | null };
+    /**
+     * The whole round trip runs inside the transition, not just the refresh.
+     *
+     * `pending` is what disables the submit button, so awaiting outside the
+     * transition left the button live while the request was in flight — a second
+     * click posted a second sign-up, which races itself and surfaces "email
+     * already taken" for the account the first click just created.
+     */
+    startTransition(async () => {
+      // Better Auth *returns* { error } for rejected credentials but *throws* on a
+      // transport failure (blocked CORS, server down). Both have to be handled or
+      // the whole page falls into the error boundary.
+      let result: { error?: { message?: string } | null };
 
-    try {
-      result =
-        mode === "sign-up"
-          ? await authClient.signUp.email({ email, password, name })
-          : await authClient.signIn.email({ email, password });
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? `Could not reach the auth server (${cause.message}).`
-          : "Could not reach the auth server.",
-      );
-      return;
-    }
+      try {
+        result =
+          mode === "sign-up"
+            ? await authClient.signUp.email({ email, password, name })
+            : await authClient.signIn.email({ email, password });
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? `Could not reach the auth server (${cause.message}).`
+            : "Could not reach the auth server.",
+        );
+        return;
+      }
 
-    if (result.error) {
-      setError(result.error.message ?? "That didn't work. Check your details and try again.");
-      return;
-    }
+      if (result.error) {
+        setError(result.error.message ?? "That didn't work. Check your details and try again.");
+        return;
+      }
 
-    startTransition(() => {
       router.refresh();
     });
   }
