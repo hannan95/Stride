@@ -44,6 +44,26 @@ const normaliseEnvObject = (raw: unknown): unknown => {
   );
 };
 
+/**
+ * A bare origin: scheme + host, optional port. No path, no trailing slash.
+ *
+ * Not cosmetic. Better Auth compares the browser's `Origin` header against these
+ * strings character by character, so the value a person is most likely to paste
+ * — the one in the address bar, `https://stride.vercel.app/` — matches nothing
+ * and every sign-in fails with "Invalid origin". Stripping the slash here means
+ * both spellings work instead of silently breaking authentication in production.
+ */
+const originSchema = z
+  .url("must be a URL such as https://stride.example.com")
+  .transform((value) => value.replace(/\/+$/, ""))
+  .refine((value) => {
+    try {
+      return new URL(value).origin === value;
+    } catch {
+      return false;
+    }
+  }, "must be a bare origin: no path, query string or trailing slash");
+
 const optionalString = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
 const envShape = z.object({
@@ -61,10 +81,18 @@ const envShape = z.object({
   // --- Auth -----------------------------------------------------------------
   // 32+ random bytes; generate with `openssl rand -base64 32`.
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
-  BETTER_AUTH_URL: z.url(),
+  BETTER_AUTH_URL: originSchema,
   // The public origin, duplicated from NEXT_PUBLIC_APP_URL so server code never
   // has to read `process.env` directly for a value it needs to trust.
-  NEXT_PUBLIC_APP_URL: optionalString,
+  NEXT_PUBLIC_APP_URL: z.preprocess(blankToUndefined, originSchema.optional()),
+
+  // --- Deployment -----------------------------------------------------------
+  // Injected by Vercel: bare hostnames, no scheme. Trusting them lets sign-in
+  // work on the preview URL and on a custom domain without editing
+  // BETTER_AUTH_URL; a request cannot forge them because Vercel sets them at
+  // build time, not the browser.
+  VERCEL_URL: optionalString,
+  VERCEL_PROJECT_PRODUCTION_URL: optionalString,
 
   // --- Payments (Stripe test mode) -----------------------------------------
   // Optional: checkout creates the order either way and simply skips the
@@ -121,6 +149,18 @@ function loadServerEnv(): ServerEnv {
 }
 
 export const serverEnv: ServerEnv = loadServerEnv();
+
+/**
+ * Origins Vercel assigned to this deployment (preview URL, production domain),
+ * normalised to `https://host` so they can be trusted next to the configured
+ * origin. Empty everywhere else, including local development.
+ */
+export const deploymentOrigins: string[] = [
+  serverEnv.VERCEL_URL,
+  serverEnv.VERCEL_PROJECT_PRODUCTION_URL,
+]
+  .filter((host): host is string => typeof host === "string" && host.length > 0)
+  .map((host) => `https://${host.replace(/\/+$/, "")}`);
 
 /** True when Stripe is configured well enough to start a checkout session. */
 export const stripeEnabled =

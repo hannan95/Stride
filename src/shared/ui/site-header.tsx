@@ -65,5 +65,8 @@ async function CartBadge() {
 
 async function AccountLabel() {
   const session = await getCurrentSession();
-  return <>{session ? session.user.name.split(" ")[0] : "Account"}</>;
+  // `name` is settable to an empty string, so splitting it can produce an
+  // undefined first word — fall back rather than render nothing in the button.
+  const firstName = session?.user.name?.trim().split(" ")[0];
+  return <>{firstName && firstName.length > 0 ? firstName : "Account"}</>;
 }
