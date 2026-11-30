@@ -22,8 +22,20 @@ export const CART_COOKIE = "stride_cart_id";
 export const CART_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 /** Free shipping from $100, otherwise a flat $8. Computed, never stored. */
-const FREE_SHIPPING_THRESHOLD_CENTS = 10_000;
-const FLAT_SHIPPING_CENTS = 800;
+export const FREE_SHIPPING_THRESHOLD_CENTS = 10_000;
+export const FLAT_SHIPPING_CENTS = 800;
+
+/**
+ * The one shipping rule in the app.
+ *
+ * Checkout calls this rather than repeating the numbers: the bag total and the
+ * order total are then guaranteed to agree, which is the only way a shopper is
+ * never charged a shipping fee the cart never showed.
+ */
+export function shippingCentsFor(subtotalCents: number): number {
+  if (subtotalCents === 0 || subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS) return 0;
+  return FLAT_SHIPPING_CENTS;
+}
 
 const uuidSchema = z.uuid();
 
@@ -117,10 +129,7 @@ export async function loadCart(cartId: string): Promise<CartView | null> {
   }));
 
   const subtotalCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
-  const shippingCents =
-    subtotalCents === 0 || subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
-      ? 0
-      : FLAT_SHIPPING_CENTS;
+  const shippingCents = shippingCentsFor(subtotalCents);
 
   return {
     id: cartId,

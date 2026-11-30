@@ -15,9 +15,20 @@ export {
 export {
   countOrdersByUser,
   getOrderById,
+  getOrderByReference,
   listOrders,
+  listOrdersForUser,
   ORDER_STATUSES,
   orderStatusLabel,
   type OrderDetail,
   type OrderSummary,
 } from "./queries";
+export {
+  cancelOrderAndRestock,
+  markOrderPaid,
+  placeOrder,
+  type CheckoutAddress,
+  type PlaceOrderResult,
+} from "./checkout";
+export { initialCheckoutState, type CheckoutFormState } from "./types";
+export { statusFromQuery, type StatusNote } from "./order-status-note";

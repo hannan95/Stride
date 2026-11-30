@@ -129,14 +129,12 @@ async function CartContents() {
           </div>
         </dl>
 
-        <button
-          type="button"
-          disabled
-          title="Checkout lands with the orders + payments step"
-          className="mt-6 block w-full rounded-full bg-ink/30 px-6 py-3 text-center text-sm font-bold text-paper"
+        <Link
+          href="/checkout"
+          className="mt-6 block w-full rounded-full bg-ink px-6 py-3 text-center text-sm font-bold text-paper transition-opacity hover:opacity-85"
         >
-          Checkout — coming next
-        </button>
+          Checkout
+        </Link>
         <p className="mt-3 text-center text-xs text-muted">
           {cart.itemCount} {cart.itemCount === 1 ? "item" : "items"} · free returns
         </p>

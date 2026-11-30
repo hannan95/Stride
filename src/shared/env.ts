@@ -175,6 +175,11 @@ export const deploymentOrigins: string[] = [
   .filter((host): host is string => typeof host === "string" && host.length > 0)
   .map((host) => `https://${host.replace(/\/+$/, "")}`);
 
-/** True when Stripe is configured well enough to start a checkout session. */
-export const stripeEnabled =
-  serverEnv.STRIPE_SECRET_KEY !== undefined && serverEnv.STRIPE_WEBHOOK_SECRET !== undefined;
+/**
+ * True when Stripe can start a checkout session.
+ *
+ * Only the secret key is required: the webhook signing secret is a separate
+ * value pasted in later, and its absence must not stop an order being placed.
+ * A shop with the key but no webhook simply leaves orders awaiting payment.
+ */
+export const stripeEnabled = serverEnv.STRIPE_SECRET_KEY !== undefined;

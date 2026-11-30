@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { getCurrentSession, isAdminAccount } from "@/modules/auth";
+import { emailDeliveryConfigured, getCurrentSession, isAdminAccount } from "@/modules/auth";
 import { resendVerificationEmail } from "@/modules/auth/actions";
+import { listOrdersForUser, orderStatusLabel } from "@/modules/orders";
+import { formatPrice } from "@/shared/site";
 import { AuthForm } from "./auth-form";
 import { SignOutButton } from "./sign-out-button";
 
@@ -44,6 +46,7 @@ async function AccountContents({ searchParams }: { searchParams: SearchParams })
 
   const verifyStatus = typeof params.verify === "string" ? params.verify : null;
   const justVerified = params.verified === "1";
+  const orders = await listOrdersForUser(session.user.id);
 
   return (
     <div>
@@ -66,12 +69,20 @@ async function AccountContents({ searchParams }: { searchParams: SearchParams })
           <p className="mt-1 text-sm text-muted">
             {verifyStatus === "sent"
               ? "Link sent — open it from your inbox to confirm this address."
-              : verifyStatus === "failed"
+              : verifyStatus === "logged"
+                ? "No email provider is configured on this deployment, so the link was written to the server log instead (Vercel → this deployment → Logs, event auth.verification_link_undelivered)."
+                : verifyStatus === "failed"
                 ? "The link could not be sent. Try again in a moment."
                 : verifyStatus === "already"
                   ? "This address is already confirmed."
                   : "Shopping works either way. The store admin panel needs a confirmed address."}
           </p>
+          {emailDeliveryConfigured ? null : (
+            <p className="mt-3 rounded-xl bg-paper-dim px-4 py-3 text-xs text-muted">
+              Email delivery is off: without <code className="font-mono">RESEND_API_KEY</code> the
+              link only appears in the server log.
+            </p>
+          )}
           <form action={resendVerificationEmail} className="mt-4">
             <input type="hidden" name="redirectTo" value="/account" />
             <button
@@ -86,9 +97,35 @@ async function AccountContents({ searchParams }: { searchParams: SearchParams })
 
       <div className="mt-4 rounded-2xl border border-ink/10 p-6">
         <p className="text-sm font-semibold">Order history</p>
-        <p className="mt-1 text-sm text-muted">
-          No orders yet. Orders appear here once checkout is wired up.
-        </p>
+
+        {orders.length === 0 ? (
+          <p className="mt-1 text-sm text-muted">No orders yet. Anything you buy shows up here.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-ink/10 border-t border-ink/10">
+            {orders.map((order) => (
+              <li key={order.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <Link
+                    href={`/orders/${order.reference}`}
+                    className="font-mono font-semibold underline-offset-4 hover:underline"
+                  >
+                    {order.reference}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    {new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(
+                      order.createdAt,
+                    )}{" "}
+                    · {orderStatusLabel(order.status)} · {order.itemCount}{" "}
+                    {order.itemCount === 1 ? "item" : "items"}
+                  </p>
+                </div>
+                <span className="tabular shrink-0 font-semibold">
+                  {formatPrice(order.totalCents)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="mt-6 flex flex-wrap gap-3">

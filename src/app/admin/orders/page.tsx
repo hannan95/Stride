@@ -37,7 +37,8 @@ async function OrderTable({ searchParams }: PageProps) {
 
       {orders.length === 0 ? (
         <p className="rounded-2xl border border-ink/10 px-5 py-12 text-center text-sm text-muted">
-          No orders yet. Checkout isn&apos;t wired up, so this list stays empty until it is.
+          No orders yet. Every checkout lands here immediately — pending, paid or
+          cancelled.
         </p>
       ) : (
         <ul className="divide-y divide-ink/10 border-y border-ink/10">
