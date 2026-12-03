@@ -4,6 +4,7 @@ import {
   queuePasswordResetEmail,
   queueVerificationEmail,
 } from "@/modules/email";
+import { serverEnv } from "@/shared/env";
 import { logger } from "@/shared/logging";
 
 /**
@@ -32,6 +33,51 @@ import { logger } from "@/shared/logging";
 
 export { emailDeliveryConfigured };
 
+/**
+ * The origin a mailed link must use.
+ *
+ * Vercel exports the project's production domain on every deployment, so it is
+ * the one value that cannot go stale. Locally it is absent and the configured
+ * origin is used instead.
+ */
+function publicAppOrigin(): string | null {
+  const productionHost = serverEnv.VERCEL_PROJECT_PRODUCTION_URL;
+  if (productionHost) return `https://${productionHost.replace(/\/+$/, "")}`;
+  return serverEnv.NEXT_PUBLIC_APP_URL ?? serverEnv.BETTER_AUTH_URL ?? null;
+}
+
+/**
+ * Rewrite a generated link so it points at the public site.
+ *
+ * Better Auth mints both links from `baseURL` (our `BETTER_AUTH_URL`). Sign-up
+ * still works when that value is stale, and the mail still arrives — but the
+ * link leads to Vercel's "DEPLOYMENT_NOT_FOUND", because every deployment has
+ * its own hostname and the old ones stop answering. That failure is invisible
+ * to the shopper and looks like a broken shop, so the origin is replaced with
+ * the canonical public one and only the path and token are kept.
+ */
+export function toPublicUrl(generated: string): string {
+  const origin = publicAppOrigin();
+  if (!origin) return generated;
+
+  try {
+    const url = new URL(generated);
+    const target = new URL(origin);
+    if (url.origin === target.origin) return generated;
+
+    url.protocol = target.protocol;
+    // `host` alone keeps the old port when the replacement has none, so both
+    // halves are set explicitly — otherwise a localhost link turns into
+    // `https://production.example:3000`, which resolves to nothing.
+    url.hostname = target.hostname;
+    url.port = target.port;
+    return url.toString();
+  } catch {
+    // A malformed link is Better Auth's problem to surface, not ours to hide.
+    return generated;
+  }
+}
+
 export async function deliverVerificationEmail({
   to,
   url,
@@ -51,7 +97,7 @@ export async function deliverVerificationEmail({
     return;
   }
 
-  const queued = await queueVerificationEmail({ to, url, token });
+  const queued = await queueVerificationEmail({ to, url: toPublicUrl(url), token });
   if (!queued) {
     logger.info("auth.verification_link_duplicate", { to });
     return;
@@ -92,7 +138,7 @@ export async function deliverPasswordResetEmail({
     return;
   }
 
-  const queued = await queuePasswordResetEmail({ to, url, token, name });
+  const queued = await queuePasswordResetEmail({ to, url: toPublicUrl(url), token, name });
   if (!queued) return;
 
   const drained = await drainOutbox({ limit: 5 });
