@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { noIndex } from "@/shared/seo";
 import { ForgotPasswordForm } from "./forgot-password-form";
 
 /**
@@ -9,7 +10,7 @@ import { ForgotPasswordForm } from "./forgot-password-form";
  * form must not become a way to find out who shops here.
  */
 
-export const metadata = { title: "Forgot password" };
+export const metadata = { title: "Forgot password", robots: noIndex };
 
 export default function ForgotPasswordPage() {
   return (

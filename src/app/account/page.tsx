@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { emailDeliveryConfigured, getCurrentSession, isAdminAccount } from "@/modules/auth";
 import { resendVerificationEmail } from "@/modules/auth/actions";
 import { listOrdersForUser, orderStatusLabel } from "@/modules/orders";
+import { noIndex } from "@/shared/seo";
 import { formatPrice } from "@/shared/site";
 import { AuthForm } from "./auth-form";
 import { SignOutButton } from "./sign-out-button";
@@ -15,7 +16,8 @@ import { SignOutButton } from "./sign-out-button";
  * the body sits behind <Suspense> and the page shell still prerenders.
  */
 
-export const metadata = { title: "Account" };
+// Behind a session; nothing here belongs in a search result.
+export const metadata = { title: "Account", robots: noIndex };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

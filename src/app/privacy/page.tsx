@@ -15,6 +15,7 @@ import { site } from "@/shared/site";
 export const metadata = {
   title: "Privacy policy",
   description: `How ${site.name} collects, uses and stores your personal information.`,
+  alternates: { canonical: "/privacy" },
 };
 
 const UPDATED = "3 December 2026";

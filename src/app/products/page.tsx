@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { listProducts } from "@/modules/catalog";
+import { noIndex } from "@/shared/seo";
+import { site } from "@/shared/site";
 import { ProductCard, ProductCardSkeleton } from "@/shared/ui/product-card";
 
 /**
@@ -12,10 +15,31 @@ import { ProductCard, ProductCardSkeleton } from "@/shared/ui/product-card";
  * while the heading renders from the static shell.
  */
 
-export const metadata = { title: "All shoes" };
-
 interface PageProps {
   searchParams: Promise<{ category?: string; size?: string; q?: string }>;
+}
+
+/**
+ * Filters live in the query string, which is good for shoppers and dangerous
+ * for search: `?size=9`, `?q=run` and every combination of them would otherwise
+ * be a separate page competing with the real ones. So the category views get a
+ * canonical of their own and the rest are marked noindex. One PLP still,
+ * without a pile of thin duplicates behind it.
+ */
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const params = await searchParams;
+  const category = typeof params.category === "string" ? params.category : undefined;
+  const label = category ? category.charAt(0).toUpperCase() + category.slice(1) : "All shoes";
+  const filtered = Boolean(params.size || params.q);
+
+  return {
+    title: label,
+    description: category
+      ? `${label} sneakers from ${site.name} — small runs, US 7 to 12, half sizes included.`
+      : site.description,
+    alternates: { canonical: category ? `/products?category=${category}` : "/products" },
+    robots: filtered ? noIndex : undefined,
+  };
 }
 
 export default function ProductsPage({ searchParams }: PageProps) {

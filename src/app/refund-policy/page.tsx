@@ -14,6 +14,7 @@ import { site } from "@/shared/site";
 export const metadata = {
   title: "Refund policy",
   description: `${site.name} orders are final — no returns, no refunds, no exchanges.`,
+  alternates: { canonical: "/refund-policy" },
 };
 
 const UPDATED = "3 December 2026";

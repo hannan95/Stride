@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { noIndex } from "@/shared/seo";
 import { ResetPasswordForm } from "./reset-password-form";
 
 /**
@@ -11,7 +12,7 @@ import { ResetPasswordForm } from "./reset-password-form";
  * that proves the person holds the inbox.
  */
 
-export const metadata = { title: "Reset password" };
+export const metadata = { title: "Reset password", robots: noIndex };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

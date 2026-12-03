@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCartView } from "@/modules/cart";
+import { noIndex } from "@/shared/seo";
 import { removeCartItemAction, stepCartQuantity } from "@/modules/cart/actions";
 import { formatPrice } from "@/shared/site";
 import { imageUrl } from "@/shared/storage";
@@ -15,7 +16,8 @@ import { imageUrl } from "@/shared/storage";
  * whole body lives behind <Suspense>.
  */
 
-export const metadata = { title: "Your bag" };
+// One shopper's bag is not a search result.
+export const metadata = { title: "Your bag", robots: noIndex };
 
 export default function CartPage() {
   return (

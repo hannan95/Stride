@@ -8,6 +8,7 @@ import {
   isAdminEmail,
 } from "@/modules/auth";
 import { resendVerificationEmail } from "@/modules/auth/actions";
+import { noIndex } from "@/shared/seo";
 
 /**
  * Admin shell.
@@ -27,7 +28,8 @@ import { resendVerificationEmail } from "@/modules/auth/actions";
  * the shell sits behind <Suspense> and the rest of the app stays prerenderable.
  */
 
-export const metadata = { title: "Admin" };
+// The panel returns 404 to everyone else, and must not be indexed either way.
+export const metadata = { title: "Admin", robots: noIndex };
 
 const adminNav = [
   { href: "/admin", label: "Overview" },

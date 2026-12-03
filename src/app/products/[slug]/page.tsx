@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getProductBySlug } from "@/modules/catalog";
-import { formatPrice, formatSize } from "@/shared/site";
+import { absoluteUrl, noIndex, productJsonLd } from "@/shared/seo";
+import { formatPrice, formatSize, site } from "@/shared/site";
 import { imageUrl } from "@/shared/storage";
 import { AddToBag } from "./add-to-bag";
 
@@ -19,13 +21,46 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps) {
+/**
+ * Per-shoe metadata. The description is written for a search result rather than
+ * copied whole: roughly 155 characters, with the colourway in it, because "the
+ * Apex Trainer in Bone/Volt" is how someone actually searches for a shoe.
+ *
+ * The preview image is the shoe's own photograph — a product card that shows the
+ * product gets clicked far more often than a generic brand banner.
+ */
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
 
+  if (!product) {
+    return { title: "Shoe not found", robots: noIndex };
+  }
+
+  const description = `${product.name}${product.colorway ? ` in ${product.colorway}` : ""} — ${product.description}`.slice(
+    0,
+    155,
+  );
+  const image = absoluteUrl(imageUrl(product.imageKey));
+  const title = `${product.name}${product.colorway ? ` — ${product.colorway}` : ""}`;
+
   return {
-    title: product ? product.name : "Shoe not found",
-    description: product?.description.slice(0, 160),
+    title,
+    description,
+    alternates: { canonical: `/products/${product.slug}` },
+    openGraph: {
+      type: "website",
+      title: `${title} — ${site.name}`,
+      description,
+      url: `/products/${product.slug}`,
+      images: [{ url: image, alt: `${product.name} in ${product.colorway}` }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} — ${site.name}`,
+      description,
+      images: [image],
+    },
   };
 }
 
@@ -54,6 +89,14 @@ async function ProductDetail({ params }: PageProps) {
 
   return (
     <div>
+      {/* Structured data: lets a result carry the price and stock state. It is
+          generated from the same row the page renders, so it cannot claim
+          something the shopper does not see. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: productJsonLd(product) }}
+      />
+
       <nav className="mb-6 flex items-center gap-2 text-xs text-muted">
         <Link href="/" className="hover:text-ink">
           Home

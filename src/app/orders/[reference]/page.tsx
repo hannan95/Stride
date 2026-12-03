@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getOrderByReference, statusFromQuery } from "@/modules/orders";
 import { payPendingOrder } from "@/modules/orders/checkout-actions";
 import { stripeEnabled } from "@/shared/env";
+import { noIndex } from "@/shared/seo";
 import { formatPrice } from "@/shared/site";
 import { imageUrl } from "@/shared/storage";
 
@@ -19,7 +20,9 @@ import { imageUrl } from "@/shared/storage";
  * The status shown is the one in Postgres, which only the signed webhook moves.
  */
 
-export const metadata = { title: "Your order" };
+// An order page names a shopper's address and items. It is reachable by anyone
+// holding the reference and must never be indexed.
+export const metadata = { title: "Your order", robots: noIndex };
 
 interface PageProps {
   params: Promise<{ reference: string }>;

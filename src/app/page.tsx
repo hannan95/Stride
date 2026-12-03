@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -13,6 +14,10 @@ import { ProductCard, ProductCardSkeleton } from "@/shared/ui/product-card";
  * product rows stream in behind <Suspense>. That is PPR: the page is delivered
  * as HTML immediately, and the parts that need Postgres fill in after.
  */
+
+// The title and description come from the root layout; the home page only needs
+// to name itself as the canonical entry point of the shop.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   // Categories are tiny and change rarely; awaiting here keeps them in the

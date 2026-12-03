@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { getCurrentSession } from "@/modules/auth";
 import { getCartView } from "@/modules/cart";
 import { stripeEnabled } from "@/shared/env";
+import { noIndex } from "@/shared/seo";
 import { formatPrice } from "@/shared/site";
 import { CheckoutForm } from "./checkout-form";
 
@@ -14,7 +15,8 @@ import { CheckoutForm } from "./checkout-form";
  * preview, and the order is priced again inside the checkout transaction.
  */
 
-export const metadata = { title: "Checkout" };
+// Checkout holds a shopper's address and is useless to anyone else.
+export const metadata = { title: "Checkout", robots: noIndex };
 
 export default function CheckoutPage() {
   return (
