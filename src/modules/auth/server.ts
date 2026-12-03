@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { db } from "@/shared/db";
 import { deploymentOrigins, serverEnv } from "@/shared/env";
 import { account, session, user, verification } from "./schema";
-import { deliverVerificationEmail } from "./verification";
+import { deliverPasswordResetEmail, deliverVerificationEmail } from "./verification";
 
 /**
  * Module / auth — server instance
@@ -83,6 +83,26 @@ export const auth = betterAuth({
     autoSignIn: true,
     minPasswordLength: 8,
     maxPasswordLength: 128,
+    // One hour is long enough for a real inbox and short enough that a leaked
+    // link is not a lasting key to the account.
+    resetPasswordTokenExpiresIn: 60 * 60,
+    /**
+     * Password reset.
+     *
+     * Better Auth generates the token and the `/api/auth/reset-password/<token>`
+     * link, redirects it to `/reset-password?token=…`, and verifies the token
+     * again when the new password is set. This hook only delivers the mail — and
+     * it always answers the same way, so the form can't be used to find out
+     * which addresses have accounts.
+     */
+    sendResetPassword: async ({ user: recipient, url, token }) => {
+      await deliverPasswordResetEmail({
+        to: recipient.email,
+        name: recipient.name,
+        url,
+        token,
+      });
+    },
   },
   /**
    * Email verification.
@@ -97,8 +117,8 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     expiresIn: 60 * 60 * 24,
-    sendVerificationEmail: async ({ user: recipient, url }) => {
-      await deliverVerificationEmail({ to: recipient.email, url });
+    sendVerificationEmail: async ({ user: recipient, url, token }) => {
+      await deliverVerificationEmail({ to: recipient.email, url, token });
     },
   },
   session: {
@@ -142,6 +162,16 @@ const adminEmails = (serverEnv.ADMIN_EMAILS ?? "")
   .split(",")
   .map((email) => email.trim().toLowerCase())
   .filter((email) => email.length > 0);
+
+/**
+ * The first address in `ADMIN_EMAILS`, or null.
+ *
+ * Used for the "you made a sale" mail. It is the owner's own address, so it is
+ * a destination only — never a permission check (that is `isAdminAccount`).
+ */
+export function adminContactEmail(): string | null {
+  return adminEmails[0] ?? null;
+}
 
 /** Is this address named in `ADMIN_EMAILS`? List membership only — not access. */
 export function isAdminEmail(email: string | null | undefined): boolean {

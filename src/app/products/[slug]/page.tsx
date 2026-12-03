@@ -109,8 +109,8 @@ async function ProductDetail({ params }: PageProps) {
 
           <dl className="mt-10 grid grid-cols-2 gap-4 border-t border-ink/10 pt-6 text-xs text-muted">
             <div>
-              <dt className="font-semibold text-ink">Free returns</dt>
-              <dd>30 days, unworn.</dd>
+              <dt className="font-semibold text-ink">All sales final</dt>
+              <dd>No returns or exchanges.</dd>
             </div>
             <div>
               <dt className="font-semibold text-ink">Shipping</dt>

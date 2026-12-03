@@ -31,7 +31,7 @@ export function statusFromQuery(order: OrderDetail, payment: string | null): Sta
       return {
         tone: TONE.success,
         title: "Payment received — thank you.",
-        body: "We've emailed a receipt and your order is being packed. Free returns within 30 days.",
+        body: "We've emailed a receipt and your order is being packed. All sales are final — see our refund policy.",
       };
 
     case "cancelled":

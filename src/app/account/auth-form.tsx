@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { authClient } from "@/modules/auth/client";
@@ -119,6 +120,14 @@ export function AuthForm() {
           {pending ? "One moment…" : mode === "sign-in" ? "Sign in" : "Create account"}
         </button>
       </form>
+
+      {mode === "sign-in" ? (
+        <p className="mt-4 text-xs">
+          <Link href="/forgot-password" className="text-muted underline underline-offset-4">
+            Forgot your password?
+          </Link>
+        </p>
+      ) : null}
 
       <p className="mt-4 text-xs text-muted">
         {mode === "sign-in"

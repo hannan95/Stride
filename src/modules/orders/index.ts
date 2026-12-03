@@ -16,12 +16,16 @@ export {
   countOrdersByUser,
   getOrderById,
   getOrderByReference,
+  getStoreAnalytics,
   listOrders,
   listOrdersForUser,
   ORDER_STATUSES,
   orderStatusLabel,
   type OrderDetail,
   type OrderSummary,
+  type SalesDay,
+  type StoreAnalytics,
+  type TopProduct,
 } from "./queries";
 export {
   cancelOrderAndRestock,

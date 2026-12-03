@@ -41,7 +41,16 @@ export function SiteFooter() {
         <div>
           <p className="text-xs font-semibold tracking-[0.18em] text-paper/40 uppercase">Help</p>
           <ul className="mt-4 space-y-2 text-sm text-paper/75">
-            <li>Shipping &amp; returns</li>
+            <li>
+              <Link href="/refund-policy" className="hover:text-volt">
+                Shipping &amp; returns
+              </Link>
+            </li>
+            <li>
+              <Link href="/privacy" className="hover:text-volt">
+                Privacy policy
+              </Link>
+            </li>
             <li>Size guide</li>
             <li>Contact</li>
           </ul>

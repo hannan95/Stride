@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/shared/db";
 import { orderItems, orders } from "./schema";
 import type { Order, OrderItem, OrderStatus } from "./schema";
@@ -103,6 +103,168 @@ export async function listOrdersForUser(userId: string): Promise<OrderSummary[]>
     .orderBy(desc(orders.createdAt));
 
   return rows.map((row) => ({ ...row.order, itemCount: row.itemCount ?? 0 }));
+}
+
+/**
+ * Analytics
+ * ---------
+ * One read model over the same two tables the orders list uses. Everything is
+ * aggregated in SQL: the store is small, but pulling every order into Node to
+ * sum it is the kind of thing that stops being fine at exactly the wrong time.
+ *
+ * Revenue means money that was actually collected — `paid` and `fulfilled`.
+ * A `pending_payment` order is reported separately as money still at risk, and
+ * `cancelled` orders never count.
+ *
+ * Days are UTC days. The store has no notion of the owner's time zone, and a
+ * fixed boundary is better than a boundary that moves with the viewer.
+ */
+
+const PAID_STATUSES: OrderStatus[] = ["paid", "fulfilled"];
+
+export interface SalesDay {
+  /** UTC day, YYYY-MM-DD. */
+  day: string;
+  revenueCents: number;
+  orderCount: number;
+}
+
+export interface TopProduct {
+  productSlug: string;
+  productName: string;
+  units: number;
+  revenueCents: number;
+}
+
+export interface StoreAnalytics {
+  /** Length of the window, in days, ending today. */
+  days: number;
+  /** First day covered, YYYY-MM-DD (UTC). */
+  startDay: string;
+  revenueCents: number;
+  ordersPlaced: number;
+  paidOrders: number;
+  averageOrderCents: number;
+  unitsSold: number;
+  awaitingOrders: number;
+  awaitingCents: number;
+  cancelledOrders: number;
+  series: SalesDay[];
+  statusCounts: { status: OrderStatus; count: number }[];
+  topProducts: TopProduct[];
+  allTimeRevenueCents: number;
+  allTimePaidOrders: number;
+}
+
+/** The UTC timestamp of local midnight `days - 1` days ago. */
+function windowStart(days: number): Date {
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+  return start;
+}
+
+function utcDayKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export async function getStoreAnalytics(days = 30): Promise<StoreAnalytics> {
+  const start = windowStart(days);
+  const paidInWindow = and(inArray(orders.status, PAID_STATUSES), gte(orders.createdAt, start));
+
+  // Postgres truncates in the session time zone unless told otherwise; `at time
+  // zone 'utc'` makes the day boundary explicit and independent of the server.
+  const dayBucket = sql`date_trunc('day', ${orders.createdAt} at time zone 'utc')`;
+
+  const [dailyRows, windowRows, unitRows, statusRows, topProducts, allTimeRows] = await Promise.all([
+    db
+      .select({
+        day: sql<string>`to_char(${dayBucket}, 'YYYY-MM-DD')`,
+        revenueCents: sql<number>`coalesce(sum(${orders.totalCents}), 0)::int`,
+        orderCount: sql<number>`count(*)::int`,
+      })
+      .from(orders)
+      .where(paidInWindow)
+      .groupBy(dayBucket)
+      .orderBy(dayBucket),
+
+    db
+      .select({
+        ordersPlaced: sql<number>`count(*)::int`,
+        paidOrders: sql<number>`count(*) filter (where ${orders.status} in ('paid', 'fulfilled'))::int`,
+        revenueCents: sql<number>`coalesce(sum(${orders.totalCents}) filter (where ${orders.status} in ('paid', 'fulfilled')), 0)::int`,
+        awaitingOrders: sql<number>`count(*) filter (where ${orders.status} = 'pending_payment')::int`,
+        awaitingCents: sql<number>`coalesce(sum(${orders.totalCents}) filter (where ${orders.status} = 'pending_payment'), 0)::int`,
+        cancelledOrders: sql<number>`count(*) filter (where ${orders.status} = 'cancelled')::int`,
+      })
+      .from(orders)
+      .where(gte(orders.createdAt, start)),
+
+    db
+      .select({ units: sql<number>`coalesce(sum(${orderItems.quantity}), 0)::int` })
+      .from(orderItems)
+      .innerJoin(orders, eq(orderItems.orderId, orders.id))
+      .where(paidInWindow),
+
+    db
+      .select({ status: orders.status, count: sql<number>`count(*)::int` })
+      .from(orders)
+      .groupBy(orders.status),
+
+    db
+      .select({
+        productSlug: orderItems.productSlug,
+        productName: orderItems.productName,
+        units: sql<number>`sum(${orderItems.quantity})::int`,
+        revenueCents: sql<number>`sum(${orderItems.lineTotalCents})::int`,
+      })
+      .from(orderItems)
+      .innerJoin(orders, eq(orderItems.orderId, orders.id))
+      .where(paidInWindow)
+      .groupBy(orderItems.productSlug, orderItems.productName)
+      .orderBy(desc(sql`sum(${orderItems.lineTotalCents})`))
+      .limit(5),
+
+    db
+      .select({
+        revenueCents: sql<number>`coalesce(sum(${orders.totalCents}), 0)::int`,
+        paidOrders: sql<number>`count(*)::int`,
+      })
+      .from(orders)
+      .where(inArray(orders.status, PAID_STATUSES)),
+  ]);
+
+  // Days with no sales get a row too, so the chart has one bar per day instead
+  // of a compressed strip of only the days that happened to sell something.
+  const byDay = new Map(dailyRows.map((row) => [row.day, row]));
+  const series: SalesDay[] = [];
+  for (let offset = 0; offset < days; offset += 1) {
+    const key = utcDayKey(new Date(start.getTime() + offset * 86_400_000));
+    const row = byDay.get(key);
+    series.push({ day: key, revenueCents: row?.revenueCents ?? 0, orderCount: row?.orderCount ?? 0 });
+  }
+
+  const totals = windowRows[0];
+  const revenueCents = totals?.revenueCents ?? 0;
+  const paidOrders = totals?.paidOrders ?? 0;
+
+  return {
+    days,
+    startDay: utcDayKey(start),
+    revenueCents,
+    ordersPlaced: totals?.ordersPlaced ?? 0,
+    paidOrders,
+    averageOrderCents: paidOrders > 0 ? Math.round(revenueCents / paidOrders) : 0,
+    unitsSold: unitRows[0]?.units ?? 0,
+    awaitingOrders: totals?.awaitingOrders ?? 0,
+    awaitingCents: totals?.awaitingCents ?? 0,
+    cancelledOrders: totals?.cancelledOrders ?? 0,
+    series,
+    statusCounts: statusRows,
+    topProducts,
+    allTimeRevenueCents: allTimeRows[0]?.revenueCents ?? 0,
+    allTimePaidOrders: allTimeRows[0]?.paidOrders ?? 0,
+  };
 }
 
 /** Order count per account id — how the admin account list knows who buys. */

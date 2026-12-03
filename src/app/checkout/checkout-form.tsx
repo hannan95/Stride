@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { startCheckout } from "@/modules/orders/checkout-actions";
 import { initialCheckoutState } from "@/modules/orders/types";
@@ -69,6 +70,18 @@ export function CheckoutForm({
         {paymentsReady
           ? "You'll pay on Stripe's secure page. While the store runs in test mode, use card 4242 4242 4242 4242 with any future expiry and any CVC — no money moves."
           : "No payment provider is configured on this deployment yet, so this saves the order and leaves it awaiting payment. Nothing is charged."}
+      </p>
+
+      <p className="text-center text-xs leading-relaxed text-muted">
+        By continuing you agree to our{" "}
+        <Link href="/refund-policy" className="underline underline-offset-4">
+          no-refund policy
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="underline underline-offset-4">
+          privacy policy
+        </Link>
+        .
       </p>
     </form>
   );

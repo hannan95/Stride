@@ -5,6 +5,7 @@
  * session helpers on the server, `auth/client.ts` in the browser.
  */
 export {
+  adminContactEmail,
   assertAdmin,
   auth,
   getCurrentSession,

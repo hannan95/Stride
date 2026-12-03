@@ -89,7 +89,7 @@ export default async function HomePage() {
 
       <section className="mx-auto mt-20 max-w-6xl px-5">
         <div className="grid gap-6 rounded-3xl bg-paper-dim px-8 py-10 sm:grid-cols-3">
-          <Value title="Free returns" body="30 days, unworn, no questions." />
+          <Value title="All sales final" body="No returns or exchanges — check your size before you order." />
           <Value title="Ten sizes" body="US 7 to 12, half sizes included." />
           <Value title="Small runs" body="Restocks are announced, not guaranteed." />
         </div>

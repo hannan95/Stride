@@ -1,6 +1,14 @@
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import type Stripe from "stripe";
-import { cancelOrderAndRestock, markOrderPaid } from "@/modules/orders";
+import { adminContactEmail } from "@/modules/auth";
+import {
+  drainOutbox,
+  queueOrderCancelled,
+  queueOrderConfirmed,
+  queueOwnerNewOrder,
+} from "@/modules/email";
+import { cancelOrderAndRestock, getOrderById, markOrderPaid } from "@/modules/orders";
 import {
   getOrderIdForSession,
   markPaymentFailed,
@@ -109,6 +117,21 @@ export async function POST(request: Request): Promise<Response> {
     return new Response("Webhook handler error", { status: 500 });
   }
 
+  /**
+   * Mail goes out after the response.
+   *
+   * The handler only wrote rows to the outbox (one insert each, deduped by
+   * order reference). Sending happens here so Resend's latency — or an outage —
+   * is never something Stripe waits on. If this instance dies first, the rows
+   * stay pending and the cron sweep picks them up.
+   */
+  after(async () => {
+    const drained = await drainOutbox({ limit: 10 });
+    if (drained.sent > 0 || drained.failed > 0) {
+      logger.info("email.outbox_drained", { ...drained });
+    }
+  });
+
   return Response.json({ received: true });
 }
 
@@ -164,7 +187,10 @@ async function settlePaidSession(session: Stripe.Checkout.Session): Promise<void
       orderId,
       note: "order was not awaiting payment, status left as it was",
     });
+    return;
   }
+
+  await queueOrderEmails(orderId, "confirmed");
 }
 
 async function settleAbandonedSession(
@@ -200,4 +226,39 @@ async function settleAbandonedSession(
 
   const reference = session.metadata?.reference;
   if (reference) revalidatePath(`/orders/${reference}`);
+
+  if (cancelled) await queueOrderEmails(orderId, "cancelled");
+}
+
+/**
+ * Write the customer mail (and, for a sale, the owner alert) into the outbox.
+ *
+ * Failures here are logged, never thrown: the order is already in the right
+ * state and Stripe must still get its 200. The row's dedupe key means a retried
+ * event cannot send a second receipt.
+ */
+async function queueOrderEmails(orderId: string, kind: "confirmed" | "cancelled"): Promise<void> {
+  try {
+    const order = await getOrderById(orderId);
+    if (!order) {
+      logger.warn("email.order_not_found", { orderId, kind });
+      return;
+    }
+
+    if (kind === "cancelled") {
+      await queueOrderCancelled(order);
+      return;
+    }
+
+    await queueOrderConfirmed(order);
+
+    const owner = adminContactEmail();
+    if (owner) await queueOwnerNewOrder(order, owner);
+  } catch (error) {
+    logger.error("email.order_notification_failed", {
+      orderId,
+      kind,
+      ...describeError(error),
+    });
+  }
 }

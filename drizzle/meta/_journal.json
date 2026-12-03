@@ -8,6 +8,13 @@
       "when": 1795964979202,
       "tag": "0000_blue_madame_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796292514205,
+      "tag": "0001_square_killmonger",
+      "breakpoints": true
     }
   ]
 }

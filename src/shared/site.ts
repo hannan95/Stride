@@ -12,6 +12,11 @@ export const site = {
     "STRIDE makes running, trail, training and lifestyle sneakers in small runs, with a size run that actually fits real feet.",
   url: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
   currency: "usd",
+  /**
+   * The address shown on the policy pages. `.example` is reserved and can never
+   * be a real inbox — replace it with a monitored address before selling.
+   */
+  supportEmail: "hello@stride.example",
 } as const;
 
 export const mainNav = [

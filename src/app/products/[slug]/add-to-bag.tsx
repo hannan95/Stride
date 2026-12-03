@@ -110,7 +110,7 @@ export function AddToBag({
       ) : null}
 
       <p className="mt-4 text-center text-xs text-muted">
-        Free returns within 30 days. Ships in 1–2 business days.
+        All sales are final. Ships in 1–2 business days.
       </p>
     </form>
   );

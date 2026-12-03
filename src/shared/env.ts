@@ -104,8 +104,12 @@ const envShape = z.object({
   // Delivers verification links. Optional: without a key the link is written to
   // the server log instead of being emailed, and nothing else changes.
   RESEND_API_KEY: optionalString,
-  // Verified sender, e.g. "STRIDE <hello@yourdomain.com>".
+  // Verified sender, e.g. "STRIDE <hello@yourdomain.com>". Without it Resend's
+  // sandbox sender is used, which only delivers to the account owner.
   EMAIL_FROM: optionalString,
+  // Vercel sends this as `Authorization: Bearer <value>` on cron invocations.
+  // Optional locally: without it the cron route only runs outside production.
+  CRON_SECRET: optionalString,
 
   // --- Payments (Stripe test mode) -----------------------------------------
   // Optional: checkout creates the order either way and simply skips the

@@ -136,7 +136,7 @@ async function CartContents() {
           Checkout
         </Link>
         <p className="mt-3 text-center text-xs text-muted">
-          {cart.itemCount} {cart.itemCount === 1 ? "item" : "items"} · free returns
+          {cart.itemCount} {cart.itemCount === 1 ? "item" : "items"} · all sales final
         </p>
       </aside>
     </div>

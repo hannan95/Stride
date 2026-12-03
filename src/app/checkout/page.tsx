@@ -93,8 +93,12 @@ async function CheckoutContents() {
         </dl>
 
         <p className="mt-4 text-xs leading-relaxed text-muted">
-          Sizes are reserved when you continue, then released if the payment isn&apos;t
-          completed. Free returns within 30 days.
+          Sizes are reserved when you continue, then released if the payment isn&apos;t completed.
+          All sales are final — see the{" "}
+          <Link href="/refund-policy" className="underline underline-offset-4">
+            refund policy
+          </Link>
+          .
         </p>
 
         <Link href="/cart" className="mt-4 inline-block text-xs text-muted underline underline-offset-4">
